@@ -12,7 +12,12 @@
           "package_name": "com.example.campmate"
         }
       },
-      "oauth_client": [],
+      "oauth_client": [
+        {
+          "client_id": "796806977717-l5fhdngmrevn4darel5jbupcv70nvpi5.apps.googleusercontent.com",
+          "client_type": 3
+        }
+      ],
       "api_key": [
         {
           "current_key": "AIzaSyB4A74dQX_P0l1WqE_t0jGhStMUJkzR40A"
@@ -20,7 +25,12 @@
       ],
       "services": {
         "appinvite_service": {
-          "other_platform_oauth_client": []
+          "other_platform_oauth_client": [
+            {
+              "client_id": "796806977717-l5fhdngmrevn4darel5jbupcv70nvpi5.apps.googleusercontent.com",
+              "client_type": 3
+            }
+          ]
         }
       }
     }
