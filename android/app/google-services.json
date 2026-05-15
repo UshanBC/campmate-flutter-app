@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "796806977717",
+    "project_id": "flutter-app-effc7",
+    "storage_bucket": "flutter-app-effc7.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:796806977717:android:7823950998af1f260486fc",
+        "android_client_info": {
+          "package_name": "com.example.campmate"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyB4A74dQX_P0l1WqE_t0jGhStMUJkzR40A"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
