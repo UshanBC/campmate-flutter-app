@@ -14,6 +14,14 @@
       },
       "oauth_client": [
         {
+          "client_id": "796806977717-kgskovpf10gpcq514mbd3qpi6brilmbr.apps.googleusercontent.com",
+          "client_type": 1,
+          "android_info": {
+            "package_name": "com.example.campmate",
+            "certificate_hash": "5d88841032b2d5fe92fe3e6b7ec96bb9e3a35a62"
+          }
+        },
+        {
           "client_id": "796806977717-l5fhdngmrevn4darel5jbupcv70nvpi5.apps.googleusercontent.com",
           "client_type": 3
         }
