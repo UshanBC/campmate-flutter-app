@@ -3,6 +3,8 @@ import 'package:flutter/material.dart';
 import '../../constants/app_colors.dart';
 import '../../models/booking_model.dart';
 import '../../services/booking_service.dart';
+import '../../services/review_service.dart';
+import 'add_review_screen.dart';
 
 class RenterBookingDetailsScreen extends StatefulWidget {
   final BookingModel booking;
@@ -17,51 +19,17 @@ class RenterBookingDetailsScreen extends StatefulWidget {
 class _RenterBookingDetailsScreenState
     extends State<RenterBookingDetailsScreen> {
   final BookingService _bookingService = BookingService();
+  final ReviewService _reviewService = ReviewService();
 
-  bool _isCancelling = false;
+  bool _processing = false;
 
-  Future<void> _cancelBooking() async {
-    final bool? confirmed = await showDialog<bool>(
-      context: context,
-      builder: (dialogContext) {
-        return AlertDialog(
-          title: const Text('Cancel booking'),
-          content: const Text(
-            'Only pending bookings can be cancelled. Continue?',
-          ),
-          actions: [
-            TextButton(
-              onPressed: () {
-                Navigator.pop(dialogContext, false);
-              },
-              child: const Text('No'),
-            ),
-            FilledButton(
-              onPressed: () {
-                Navigator.pop(dialogContext, true);
-              },
-              style: FilledButton.styleFrom(backgroundColor: Colors.red),
-              child: const Text('Cancel Booking'),
-            ),
-          ],
-        );
-      },
-    );
-
-    if (confirmed != true) {
-      return;
-    }
-
-    setState(() {
-      _isCancelling = true;
-    });
+  Future<void> _cancel() async {
+    setState(() => _processing = true);
 
     try {
       await _bookingService.cancelBooking(widget.booking.id);
 
-      if (!mounted) {
-        return;
-      }
+      if (!mounted) return;
 
       ScaffoldMessenger.of(
         context,
@@ -69,9 +37,7 @@ class _RenterBookingDetailsScreenState
 
       Navigator.pop(context);
     } catch (error) {
-      if (!mounted) {
-        return;
-      }
+      if (!mounted) return;
 
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
@@ -79,11 +45,20 @@ class _RenterBookingDetailsScreenState
         ),
       );
     } finally {
-      if (mounted) {
-        setState(() {
-          _isCancelling = false;
-        });
-      }
+      if (mounted) setState(() => _processing = false);
+    }
+  }
+
+  Future<void> _openReview() async {
+    await Navigator.push<bool>(
+      context,
+      MaterialPageRoute(
+        builder: (context) => AddReviewScreen(booking: widget.booking),
+      ),
+    );
+
+    if (mounted) {
+      setState(() {});
     }
   }
 
@@ -98,189 +73,122 @@ class _RenterBookingDetailsScreenState
         backgroundColor: AppColors.campGreen,
         foregroundColor: Colors.white,
       ),
-      body: SafeArea(
-        child: Column(
-          children: [
-            Expanded(
-              child: ListView(
-                padding: const EdgeInsets.all(16),
-                children: [
-                  ClipRRect(
-                    borderRadius: BorderRadius.circular(16),
-                    child: AspectRatio(
-                      aspectRatio: 16 / 9,
-                      child: _BookingDetailsImage(
-                        imageUrl: booking.gearImageUrl,
-                      ),
-                    ),
-                  ),
-
-                  const SizedBox(height: 18),
-
-                  Row(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Expanded(
-                        child: Text(
-                          booking.gearName,
-                          style: const TextStyle(
-                            fontSize: 24,
-                            fontWeight: FontWeight.bold,
-                          ),
-                        ),
-                      ),
-                      _DetailsStatusBadge(status: booking.status),
-                    ],
-                  ),
-
-                  const SizedBox(height: 20),
-
-                  _DetailsSection(
-                    title: 'Booking Information',
-                    children: [
-                      _DetailsRow(
-                        icon: Icons.storefront_outlined,
-                        label: 'Provider',
-                        value: booking.providerName.trim().isEmpty
-                            ? 'CampMate Provider'
-                            : booking.providerName,
-                      ),
-                      _DetailsRow(
-                        icon: Icons.calendar_today_outlined,
-                        label: 'Start date',
-                        value: _formatDate(booking.startDate),
-                      ),
-                      _DetailsRow(
-                        icon: Icons.event_outlined,
-                        label: 'End date',
-                        value: _formatDate(booking.endDate),
-                      ),
-                      _DetailsRow(
-                        icon: Icons.timelapse_outlined,
-                        label: 'Total days',
-                        value: booking.totalDays.toString(),
-                      ),
-                      _DetailsRow(
-                        icon: Icons.location_on_outlined,
-                        label: 'Pickup location',
-                        value: booking.pickupLocation,
-                      ),
-                    ],
-                  ),
-
-                  const SizedBox(height: 16),
-
-                  _DetailsSection(
-                    title: 'Price Summary',
-                    children: [
-                      _DetailsRow(
-                        icon: Icons.payments_outlined,
-                        label: 'Price per day',
-                        value: 'Rs. ${booking.pricePerDay.toStringAsFixed(2)}',
-                      ),
-                      _DetailsRow(
-                        icon: Icons.receipt_long,
-                        label: 'Total price',
-                        value: 'Rs. ${booking.totalPrice.toStringAsFixed(2)}',
-                        highlight: true,
-                      ),
-                    ],
-                  ),
-
-                  if (booking.renterNote.trim().isNotEmpty) ...[
-                    const SizedBox(height: 16),
-                    _DetailsSection(
-                      title: 'Your Note',
-                      children: [
-                        Text(
-                          booking.renterNote,
-                          style: const TextStyle(height: 1.5),
-                        ),
-                      ],
-                    ),
-                  ],
-                ],
-              ),
-            ),
-
-            if (booking.status == BookingStatus.pending)
-              Container(
-                padding: const EdgeInsets.fromLTRB(16, 12, 16, 16),
-                decoration: const BoxDecoration(
-                  color: Colors.white,
-                  boxShadow: [
-                    BoxShadow(
-                      color: Color(0x19000000),
-                      blurRadius: 10,
-                      offset: Offset(0, -2),
-                    ),
-                  ],
-                ),
-                child: OutlinedButton.icon(
-                  onPressed: _isCancelling ? null : _cancelBooking,
-                  icon: _isCancelling
-                      ? const SizedBox(
-                          width: 18,
-                          height: 18,
-                          child: CircularProgressIndicator(strokeWidth: 2),
-                        )
-                      : const Icon(Icons.cancel_outlined),
-                  label: Text(
-                    _isCancelling ? 'Cancelling...' : 'Cancel Booking',
-                  ),
-                  style: OutlinedButton.styleFrom(
-                    foregroundColor: Colors.red,
-                    minimumSize: const Size(double.infinity, 50),
-                    side: const BorderSide(color: Colors.red),
-                  ),
-                ),
-              ),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-class _DetailsSection extends StatelessWidget {
-  final String title;
-  final List<Widget> children;
-
-  const _DetailsSection({required this.title, required this.children});
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      width: double.infinity,
-      padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: AppColors.borderColor),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
+      body: ListView(
+        padding: const EdgeInsets.all(16),
         children: [
           Text(
-            title,
-            style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
+            booking.gearName,
+            style: const TextStyle(fontSize: 24, fontWeight: FontWeight.bold),
           ),
-          const SizedBox(height: 14),
-          ...children,
+          const SizedBox(height: 8),
+          Text(
+            'Status: ${booking.status}',
+            style: const TextStyle(
+              color: AppColors.campGreen,
+              fontWeight: FontWeight.bold,
+            ),
+          ),
+          const SizedBox(height: 18),
+          _InfoCard(
+            children: [
+              _InfoRow(label: 'Provider', value: booking.providerName),
+              _InfoRow(
+                label: 'Start date',
+                value: _formatDate(booking.startDate),
+              ),
+              _InfoRow(label: 'End date', value: _formatDate(booking.endDate)),
+              _InfoRow(
+                label: 'Total days',
+                value: booking.totalDays.toString(),
+              ),
+              _InfoRow(label: 'Pickup location', value: booking.pickupLocation),
+              _InfoRow(
+                label: 'Total price',
+                value: 'Rs. ${booking.totalPrice.toStringAsFixed(2)}',
+                highlight: true,
+              ),
+            ],
+          ),
+          if (booking.renterNote.trim().isNotEmpty) ...[
+            const SizedBox(height: 14),
+            _InfoCard(
+              children: [
+                const Text(
+                  'Your Note',
+                  style: TextStyle(fontWeight: FontWeight.bold),
+                ),
+                const SizedBox(height: 8),
+                Text(booking.renterNote),
+              ],
+            ),
+          ],
+          const SizedBox(height: 18),
+          if (booking.status == BookingStatus.pending)
+            OutlinedButton.icon(
+              onPressed: _processing ? null : _cancel,
+              icon: const Icon(Icons.cancel_outlined),
+              label: Text(_processing ? 'Cancelling...' : 'Cancel Booking'),
+              style: OutlinedButton.styleFrom(
+                foregroundColor: Colors.red,
+                side: const BorderSide(color: Colors.red),
+                minimumSize: const Size(double.infinity, 50),
+              ),
+            ),
+          if (booking.status == BookingStatus.completed)
+            FutureBuilder<bool>(
+              future: _reviewService.hasReviewedBooking(booking.id),
+              builder: (context, snapshot) {
+                if (!snapshot.hasData) {
+                  return const Center(child: CircularProgressIndicator());
+                }
+
+                final bool reviewed = snapshot.data!;
+
+                return ElevatedButton.icon(
+                  onPressed: reviewed ? null : _openReview,
+                  icon: Icon(
+                    reviewed
+                        ? Icons.check_circle_outline
+                        : Icons.rate_review_outlined,
+                  ),
+                  label: Text(reviewed ? 'Review Submitted' : 'Add Review'),
+                  style: ElevatedButton.styleFrom(
+                    minimumSize: const Size(double.infinity, 50),
+                  ),
+                );
+              },
+            ),
         ],
       ),
     );
   }
 }
 
-class _DetailsRow extends StatelessWidget {
-  final IconData icon;
+class _InfoCard extends StatelessWidget {
+  final List<Widget> children;
+
+  const _InfoCard({required this.children});
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: AppColors.borderColor),
+      ),
+      child: Column(children: children),
+    );
+  }
+}
+
+class _InfoRow extends StatelessWidget {
   final String label;
   final String value;
   final bool highlight;
 
-  const _DetailsRow({
-    required this.icon,
+  const _InfoRow({
     required this.label,
     required this.value,
     this.highlight = false,
@@ -291,14 +199,10 @@ class _DetailsRow extends StatelessWidget {
     return Padding(
       padding: const EdgeInsets.only(bottom: 12),
       child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Icon(icon, size: 20, color: AppColors.campGreen),
-          const SizedBox(width: 10),
           Expanded(
             child: Text(label, style: const TextStyle(color: Colors.black54)),
           ),
-          const SizedBox(width: 10),
           Flexible(
             child: Text(
               value,
@@ -310,106 +214,6 @@ class _DetailsRow extends StatelessWidget {
             ),
           ),
         ],
-      ),
-    );
-  }
-}
-
-class _BookingDetailsImage extends StatelessWidget {
-  final String imageUrl;
-
-  const _BookingDetailsImage({required this.imageUrl});
-
-  @override
-  Widget build(BuildContext context) {
-    final String cleanUrl = imageUrl.trim();
-
-    if (cleanUrl.isEmpty) {
-      return const ColoredBox(
-        color: Color(0xFFDCEFE2),
-        child: Center(
-          child: Icon(
-            Icons.inventory_2_outlined,
-            size: 70,
-            color: AppColors.campGreen,
-          ),
-        ),
-      );
-    }
-
-    return Image.network(
-      cleanUrl,
-      width: double.infinity,
-      fit: BoxFit.cover,
-      webHtmlElementStrategy: WebHtmlElementStrategy.prefer,
-      errorBuilder: (context, error, stackTrace) {
-        return const ColoredBox(
-          color: Color(0xFFDCEFE2),
-          child: Center(
-            child: Icon(
-              Icons.broken_image_outlined,
-              size: 60,
-              color: AppColors.campGreen,
-            ),
-          ),
-        );
-      },
-    );
-  }
-}
-
-class _DetailsStatusBadge extends StatelessWidget {
-  final String status;
-
-  const _DetailsStatusBadge({required this.status});
-
-  @override
-  Widget build(BuildContext context) {
-    Color background;
-    Color foreground;
-    String label;
-
-    switch (status) {
-      case BookingStatus.confirmed:
-        background = const Color(0xFFE2F3E7);
-        foreground = AppColors.campGreen;
-        label = 'Confirmed';
-        break;
-      case BookingStatus.completed:
-        background = const Color(0xFFE3F2FD);
-        foreground = Colors.blue;
-        label = 'Completed';
-        break;
-      case BookingStatus.cancelled:
-        background = const Color(0xFFFFE5E5);
-        foreground = Colors.red;
-        label = 'Cancelled';
-        break;
-      case BookingStatus.rejected:
-        background = const Color(0xFFFFE5E5);
-        foreground = Colors.red;
-        label = 'Rejected';
-        break;
-      case BookingStatus.pending:
-      default:
-        background = const Color(0xFFFFF3CD);
-        foreground = Colors.orange.shade800;
-        label = 'Pending';
-    }
-
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-      decoration: BoxDecoration(
-        color: background,
-        borderRadius: BorderRadius.circular(20),
-      ),
-      child: Text(
-        label,
-        style: TextStyle(
-          color: foreground,
-          fontSize: 11,
-          fontWeight: FontWeight.bold,
-        ),
       ),
     );
   }
