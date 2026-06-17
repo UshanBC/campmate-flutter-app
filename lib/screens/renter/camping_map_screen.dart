@@ -4,8 +4,10 @@ import 'package:latlong2/latlong.dart';
 
 import '../../constants/app_colors.dart';
 import '../../models/camping_spot.dart';
+import '../../models/user_profile.dart';
 import '../../services/camping_spot_service.dart';
 import '../../services/location_service.dart';
+import '../../services/profile_service.dart';
 import 'camping_spot_details_screen.dart';
 
 class CampingMapScreen extends StatefulWidget {
@@ -21,17 +23,17 @@ class _CampingMapScreenState
   static const LatLng _sriLanka =
       LatLng(7.8731, 80.7718);
 
-  final MapController _mapController =
-      MapController();
-
+  final MapController _mapController = MapController();
   final CampingSpotService _spotService =
       CampingSpotService();
-
+  final ProfileService _profileService =
+      ProfileService();
   final LocationService _locationService =
       const LocationService();
 
   LatLng? _currentLocation;
   CampingSpot? _selectedSpot;
+  UserProfile? _selectedProvider;
   bool _loadingLocation = false;
 
   bool _hasCoordinates(CampingSpot spot) {
@@ -39,8 +41,7 @@ class _CampingMapScreenState
         spot.latitude <= 90 &&
         spot.longitude >= -180 &&
         spot.longitude <= 180 &&
-        !(spot.latitude == 0 &&
-            spot.longitude == 0);
+        !(spot.latitude == 0 && spot.longitude == 0);
   }
 
   Future<void> _findMe() async {
@@ -52,30 +53,26 @@ class _CampingMapScreenState
 
     try {
       final LatLng location =
-          await _locationService
-              .getCurrentLocation();
+          await _locationService.getCurrentLocation();
 
       if (!mounted) return;
 
       setState(() {
         _currentLocation = location;
         _selectedSpot = null;
+        _selectedProvider = null;
       });
 
       _mapController.move(location, 14);
     } catch (error) {
       if (!mounted) return;
 
-      ScaffoldMessenger.of(context)
-          .showSnackBar(
+      ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text(
             error
                 .toString()
-                .replaceFirst(
-                  'Bad state: ',
-                  '',
-                ),
+                .replaceFirst('Bad state: ', ''),
           ),
         ),
       );
@@ -88,269 +85,332 @@ class _CampingMapScreenState
     }
   }
 
-  String _distance(CampingSpot spot) {
+  String _distance(
+    double latitude,
+    double longitude,
+  ) {
     if (_currentLocation == null) {
-      return 'Press My Location to calculate distance';
+      return 'Use My Location to calculate distance';
     }
 
-    final double km =
-        _locationService.distanceKm(
+    final double km = _locationService.distanceKm(
       from: _currentLocation!,
-      to: LatLng(
-        spot.latitude,
-        spot.longitude,
-      ),
+      to: LatLng(latitude, longitude),
     );
 
-    if (km < 1) {
-      return '${(km * 1000).round()} m away';
-    }
-
-    return '${km.toStringAsFixed(1)} km away';
-  }
-
-  void _selectSpot(CampingSpot spot) {
-    setState(() {
-      _selectedSpot = spot;
-    });
-
-    _mapController.move(
-      LatLng(
-        spot.latitude,
-        spot.longitude,
-      ),
-      14,
-    );
+    return km < 1
+        ? '${(km * 1000).round()} m away'
+        : '${km.toStringAsFixed(1)} km away';
   }
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor:
-          AppColors.lightBg,
+      backgroundColor: AppColors.lightBg,
       appBar: AppBar(
-        title: const Text(
-          'Camping Spot Map',
-        ),
-        backgroundColor:
-            AppColors.campGreen,
-        foregroundColor:
-            Colors.white,
+        title: const Text('CampMate Map'),
+        backgroundColor: AppColors.campGreen,
+        foregroundColor: Colors.white,
         actions: [
           IconButton(
             tooltip: 'My Location',
-            onPressed: _findMe,
+            onPressed:
+                _loadingLocation ? null : _findMe,
             icon: _loadingLocation
                 ? const SizedBox(
                     width: 20,
                     height: 20,
-                    child:
-                        CircularProgressIndicator(
+                    child: CircularProgressIndicator(
                       strokeWidth: 2,
                       color: Colors.white,
                     ),
                   )
-                : const Icon(
-                    Icons.my_location,
-                  ),
+                : const Icon(Icons.my_location),
           ),
         ],
       ),
-      body: StreamBuilder<
-          List<CampingSpot>>(
-        stream:
-            _spotService.getActiveCampingSpots(),
-        builder: (context, snapshot) {
-          if (snapshot.hasError) {
+      body: StreamBuilder<List<CampingSpot>>(
+        stream: _spotService.getActiveCampingSpots(),
+        builder: (context, spotSnapshot) {
+          if (spotSnapshot.hasError) {
             return Center(
-              child: Text(
-                snapshot.error.toString(),
-              ),
+              child: Text(spotSnapshot.error.toString()),
             );
           }
 
-          if (!snapshot.hasData) {
+          if (!spotSnapshot.hasData) {
             return const Center(
-              child:
-                  CircularProgressIndicator(),
+              child: CircularProgressIndicator(),
             );
           }
 
-          final List<CampingSpot> spots =
-              snapshot.data!
-                  .where(_hasCoordinates)
-                  .toList();
-
-          return Stack(
-            children: [
-              FlutterMap(
-                mapController:
-                    _mapController,
-                options:
-                    const MapOptions(
-                  initialCenter:
-                      _sriLanka,
-                  initialZoom: 7.4,
-                  minZoom: 5,
-                  maxZoom: 18,
-                ),
-                children: [
-                  TileLayer(
-                    urlTemplate:
-                        'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
-                    userAgentPackageName:
-                        'com.example.campmate',
+          return StreamBuilder<List<UserProfile>>(
+            stream:
+                _profileService.getProvidersWithLocations(),
+            builder: (context, providerSnapshot) {
+              if (providerSnapshot.hasError) {
+                return Center(
+                  child: Text(
+                    providerSnapshot.error.toString(),
                   ),
-                  MarkerLayer(
-                    markers: [
-                      ...spots.map(
-                        (spot) => Marker(
-                          point: LatLng(
-                            spot.latitude,
-                            spot.longitude,
-                          ),
-                          width: 52,
-                          height: 52,
-                          child:
-                              GestureDetector(
-                            onTap: () {
-                              _selectSpot(
-                                spot,
-                              );
-                            },
-                            child: Container(
-                              decoration:
-                                  BoxDecoration(
-                                color: _selectedSpot
-                                            ?.id ==
-                                        spot.id
-                                    ? Colors
-                                        .orange
-                                    : AppColors
-                                        .campGreen,
-                                shape:
-                                    BoxShape.circle,
-                                border:
-                                    Border.all(
-                                  color:
-                                      Colors.white,
-                                  width: 3,
+                );
+              }
+
+              if (!providerSnapshot.hasData) {
+                return const Center(
+                  child: CircularProgressIndicator(),
+                );
+              }
+
+              final List<CampingSpot> spots =
+                  spotSnapshot.data!
+                      .where(_hasCoordinates)
+                      .toList();
+
+              final List<UserProfile> providers =
+                  providerSnapshot.data!;
+
+              return Stack(
+                children: [
+                  FlutterMap(
+                    mapController: _mapController,
+                    options: const MapOptions(
+                      initialCenter: _sriLanka,
+                      initialZoom: 7.4,
+                      minZoom: 5,
+                      maxZoom: 18,
+                    ),
+                    children: [
+                      TileLayer(
+                        urlTemplate:
+                            'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
+                        userAgentPackageName:
+                            'com.example.campmate',
+                      ),
+                      MarkerLayer(
+                        markers: [
+                          ...spots.map(
+                            (spot) => Marker(
+                              point: LatLng(
+                                spot.latitude,
+                                spot.longitude,
+                              ),
+                              width: 52,
+                              height: 52,
+                              child: GestureDetector(
+                                onTap: () {
+                                  setState(() {
+                                    _selectedSpot = spot;
+                                    _selectedProvider =
+                                        null;
+                                  });
+                                },
+                                child: Container(
+                                  decoration: BoxDecoration(
+                                    color: _selectedSpot?.id ==
+                                            spot.id
+                                        ? AppColors.darkGreen
+                                        : AppColors
+                                            .campGreen,
+                                    shape: BoxShape.circle,
+                                    border: Border.all(
+                                      color: Colors.white,
+                                      width: 3,
+                                    ),
+                                  ),
+                                  child: const Icon(
+                                    Icons
+                                        .landscape_outlined,
+                                    color: Colors.white,
+                                  ),
                                 ),
                               ),
-                              child:
-                                  const Icon(
-                                Icons
-                                    .landscape_outlined,
-                                color:
-                                    Colors.white,
+                            ),
+                          ),
+                          ...providers.map(
+                            (provider) => Marker(
+                              point: LatLng(
+                                provider.businessLatitude,
+                                provider.businessLongitude,
+                              ),
+                              width: 52,
+                              height: 52,
+                              child: GestureDetector(
+                                onTap: () {
+                                  setState(() {
+                                    _selectedProvider =
+                                        provider;
+                                    _selectedSpot = null;
+                                  });
+                                },
+                                child: Container(
+                                  decoration: BoxDecoration(
+                                    color: _selectedProvider
+                                                ?.uid ==
+                                            provider.uid
+                                        ? Colors.deepOrange
+                                        : Colors.orange,
+                                    shape: BoxShape.circle,
+                                    border: Border.all(
+                                      color: Colors.white,
+                                      width: 3,
+                                    ),
+                                  ),
+                                  child: const Icon(
+                                    Icons.storefront,
+                                    color: Colors.white,
+                                  ),
+                                ),
                               ),
                             ),
                           ),
-                        ),
-                      ),
-                      if (_currentLocation !=
-                          null)
-                        Marker(
-                          point:
-                              _currentLocation!,
-                          width: 48,
-                          height: 48,
-                          child: Container(
-                            decoration:
-                                BoxDecoration(
-                              color:
-                                  Colors.blue,
-                              shape:
-                                  BoxShape.circle,
-                              border:
-                                  Border.all(
-                                color:
-                                    Colors.white,
-                                width: 3,
+                          if (_currentLocation != null)
+                            Marker(
+                              point: _currentLocation!,
+                              width: 50,
+                              height: 50,
+                              child: Container(
+                                decoration: BoxDecoration(
+                                  color: Colors.blue,
+                                  shape: BoxShape.circle,
+                                  border: Border.all(
+                                    color: Colors.white,
+                                    width: 3,
+                                  ),
+                                ),
+                                child: const Icon(
+                                  Icons.person_pin_circle,
+                                  color: Colors.white,
+                                ),
                               ),
                             ),
-                            child: const Icon(
-                              Icons
-                                  .person_pin_circle,
-                              color:
-                                  Colors.white,
-                            ),
+                        ],
+                      ),
+                      RichAttributionWidget(
+                        attributions: const [
+                          TextSourceAttribution(
+                            'OpenStreetMap contributors',
                           ),
+                        ],
+                      ),
+                    ],
+                  ),
+                  Positioned(
+                    top: 12,
+                    left: 12,
+                    right: 12,
+                    child: Material(
+                      elevation: 3,
+                      borderRadius:
+                          BorderRadius.circular(12),
+                      child: Padding(
+                        padding:
+                            const EdgeInsets.symmetric(
+                          horizontal: 14,
+                          vertical: 10,
                         ),
-                    ],
-                  ),
-                  RichAttributionWidget(
-                    attributions: const [
-                      TextSourceAttribution(
-                        'OpenStreetMap contributors',
-                      ),
-                    ],
-                  ),
-                ],
-              ),
-
-              Positioned(
-                top: 12,
-                left: 12,
-                right: 12,
-                child: Material(
-                  elevation: 3,
-                  borderRadius:
-                      BorderRadius.circular(
-                    12,
-                  ),
-                  child: Padding(
-                    padding:
-                        const EdgeInsets
-                            .symmetric(
-                      horizontal: 14,
-                      vertical: 10,
-                    ),
-                    child: Text(
-                      '${spots.length} camping spot${spots.length == 1 ? '' : 's'} on map',
-                      style:
-                          const TextStyle(
-                        fontWeight:
-                            FontWeight.bold,
+                        child: Row(
+                          children: [
+                            Expanded(
+                              child: Text(
+                                '${spots.length} spots • '
+                                '${providers.length} providers',
+                                style: const TextStyle(
+                                  fontWeight:
+                                      FontWeight.bold,
+                                ),
+                              ),
+                            ),
+                            const _MapLegend(
+                              color:
+                                  AppColors.campGreen,
+                              text: 'Spot',
+                            ),
+                            const SizedBox(width: 8),
+                            const _MapLegend(
+                              color: Colors.orange,
+                              text: 'Provider',
+                            ),
+                          ],
+                        ),
                       ),
                     ),
                   ),
-                ),
-              ),
-
-              if (_selectedSpot != null)
-                Positioned(
-                  left: 12,
-                  right: 12,
-                  bottom: 16,
-                  child: _SelectedSpotCard(
-                    spot: _selectedSpot!,
-                    distance:
-                        _distance(
-                      _selectedSpot!,
-                    ),
-                    onClose: () {
-                      setState(() {
-                        _selectedSpot =
-                            null;
-                      });
-                    },
-                    onDetails: () {
-                      Navigator.push(
-                        context,
-                        MaterialPageRoute(
-                          builder:
-                              (context) =>
+                  if (_selectedSpot != null)
+                    Positioned(
+                      left: 12,
+                      right: 12,
+                      bottom: 16,
+                      child: _MapInfoCard(
+                        icon: Icons.landscape_outlined,
+                        iconColor:
+                            AppColors.campGreen,
+                        title: _selectedSpot!.name,
+                        subtitle:
+                            _selectedSpot!.location,
+                        distance: _distance(
+                          _selectedSpot!.latitude,
+                          _selectedSpot!.longitude,
+                        ),
+                        buttonText: 'View Spot',
+                        onClose: () {
+                          setState(() {
+                            _selectedSpot = null;
+                          });
+                        },
+                        onAction: () {
+                          Navigator.push(
+                            context,
+                            MaterialPageRoute(
+                              builder: (context) =>
                                   CampingSpotDetailsScreen(
-                            campingSpot:
-                                _selectedSpot!,
-                          ),
+                                campingSpot:
+                                    _selectedSpot!,
+                              ),
+                            ),
+                          );
+                        },
+                      ),
+                    ),
+                  if (_selectedProvider != null)
+                    Positioned(
+                      left: 12,
+                      right: 12,
+                      bottom: 16,
+                      child: _MapInfoCard(
+                        icon: Icons.storefront,
+                        iconColor: Colors.orange,
+                        title: _selectedProvider!
+                            .businessName,
+                        subtitle: _selectedProvider!
+                                .businessLocation
+                                .trim()
+                                .isEmpty
+                            ? 'Location not provided'
+                            : _selectedProvider!
+                                .businessLocation,
+                        distance: _distance(
+                          _selectedProvider!
+                              .businessLatitude,
+                          _selectedProvider!
+                              .businessLongitude,
                         ),
-                      );
-                    },
-                  ),
-                ),
-            ],
+                        buttonText: 'Close',
+                        onClose: () {
+                          setState(() {
+                            _selectedProvider = null;
+                          });
+                        },
+                        onAction: () {
+                          setState(() {
+                            _selectedProvider = null;
+                          });
+                        },
+                      ),
+                    ),
+                ],
+              );
+            },
           );
         },
       ),
@@ -358,76 +418,42 @@ class _CampingMapScreenState
   }
 }
 
-class _SelectedSpotCard
-    extends StatelessWidget {
-  final CampingSpot spot;
+class _MapInfoCard extends StatelessWidget {
+  final IconData icon;
+  final Color iconColor;
+  final String title;
+  final String subtitle;
   final String distance;
+  final String buttonText;
   final VoidCallback onClose;
-  final VoidCallback onDetails;
+  final VoidCallback onAction;
 
-  const _SelectedSpotCard({
-    required this.spot,
+  const _MapInfoCard({
+    required this.icon,
+    required this.iconColor,
+    required this.title,
+    required this.subtitle,
     required this.distance,
+    required this.buttonText,
     required this.onClose,
-    required this.onDetails,
+    required this.onAction,
   });
 
   @override
   Widget build(BuildContext context) {
     return Material(
-      elevation: 7,
-      borderRadius:
-          BorderRadius.circular(16),
+      elevation: 6,
+      borderRadius: BorderRadius.circular(16),
       child: Padding(
-        padding:
-            const EdgeInsets.all(12),
+        padding: const EdgeInsets.all(14),
         child: Row(
           children: [
-            ClipRRect(
-              borderRadius:
-                  BorderRadius.circular(
-                12,
-              ),
-              child: SizedBox(
-                width: 90,
-                height: 90,
-                child: spot.imageUrl
-                        .trim()
-                        .isEmpty
-                    ? const ColoredBox(
-                        color: Color(
-                          0xFFDCEFE2,
-                        ),
-                        child: Icon(
-                          Icons
-                              .landscape_outlined,
-                          color: AppColors
-                              .campGreen,
-                        ),
-                      )
-                    : Image.network(
-                        spot.imageUrl
-                            .trim(),
-                        fit: BoxFit.cover,
-                        webHtmlElementStrategy:
-                            WebHtmlElementStrategy
-                                .prefer,
-                        errorBuilder: (
-                          context,
-                          error,
-                          stackTrace,
-                        ) {
-                          return const ColoredBox(
-                            color: Color(
-                              0xFFDCEFE2,
-                            ),
-                            child: Icon(
-                              Icons
-                                  .broken_image_outlined,
-                            ),
-                          );
-                        },
-                      ),
+            CircleAvatar(
+              backgroundColor:
+                  iconColor.withOpacity(0.12),
+              child: Icon(
+                icon,
+                color: iconColor,
               ),
             ),
             const SizedBox(width: 12),
@@ -436,74 +462,78 @@ class _SelectedSpotCard
                 crossAxisAlignment:
                     CrossAxisAlignment.start,
                 children: [
-                  Row(
-                    children: [
-                      Expanded(
-                        child: Text(
-                          spot.name,
-                          maxLines: 1,
-                          overflow:
-                              TextOverflow
-                                  .ellipsis,
-                          style:
-                              const TextStyle(
-                            fontSize: 16,
-                            fontWeight:
-                                FontWeight
-                                    .bold,
-                          ),
-                        ),
-                      ),
-                      IconButton(
-                        onPressed: onClose,
-                        icon:
-                            const Icon(
-                          Icons.close,
-                          size: 20,
-                        ),
-                      ),
-                    ],
-                  ),
                   Text(
-                    spot.location,
+                    title,
                     maxLines: 1,
-                    overflow:
-                        TextOverflow.ellipsis,
+                    overflow: TextOverflow.ellipsis,
                     style: const TextStyle(
-                      color:
-                          Colors.black54,
+                      fontWeight: FontWeight.bold,
                     ),
                   ),
-                  const SizedBox(height: 5),
                   Text(
-                    distance,
+                    subtitle,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
                     style: const TextStyle(
-                      color:
-                          AppColors.campGreen,
-                      fontWeight:
-                          FontWeight.w600,
+                      color: Colors.black54,
                       fontSize: 12,
                     ),
                   ),
-                  const SizedBox(height: 8),
-                  SizedBox(
-                    width:
-                        double.infinity,
-                    height: 34,
-                    child:
-                        ElevatedButton(
-                      onPressed: onDetails,
-                      child: const Text(
-                        'View Details',
-                      ),
+                  Text(
+                    distance,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      color: iconColor,
+                      fontSize: 12,
                     ),
                   ),
                 ],
               ),
             ),
+            const SizedBox(width: 8),
+            TextButton(
+              onPressed: onAction,
+              child: Text(buttonText),
+            ),
+            IconButton(
+              onPressed: onClose,
+              icon: const Icon(Icons.close),
+            ),
           ],
         ),
       ),
+    );
+  }
+}
+
+class _MapLegend extends StatelessWidget {
+  final Color color;
+  final String text;
+
+  const _MapLegend({
+    required this.color,
+    required this.text,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      children: [
+        Container(
+          width: 9,
+          height: 9,
+          decoration: BoxDecoration(
+            color: color,
+            shape: BoxShape.circle,
+          ),
+        ),
+        const SizedBox(width: 4),
+        Text(
+          text,
+          style: const TextStyle(fontSize: 10),
+        ),
+      ],
     );
   }
 }

@@ -5,6 +5,7 @@ import '../../../constants/app_colors.dart';
 import '../../../models/user_profile.dart';
 import '../../../services/profile_service.dart';
 import '../edit_provider_profile_screen.dart';
+import '../provider_location_picker_screen.dart';
 
 class ProviderProfilePage extends StatelessWidget {
   const ProviderProfilePage({super.key});
@@ -18,13 +19,7 @@ class ProviderProfilePage extends StatelessWidget {
       builder: (context, snapshot) {
         if (snapshot.hasError) {
           return Center(
-            child: Padding(
-              padding: const EdgeInsets.all(20),
-              child: Text(
-                snapshot.error.toString(),
-                textAlign: TextAlign.center,
-              ),
-            ),
+            child: Text(snapshot.error.toString()),
           );
         }
 
@@ -40,13 +35,40 @@ class ProviderProfilePage extends StatelessWidget {
           padding: const EdgeInsets.all(18),
           children: [
             Center(
-              child: _ProviderProfilePicture(
-                imageUrl: profile.profileImageUrl,
+              child: Container(
+                width: 116,
+                height: 116,
+                clipBehavior: Clip.antiAlias,
+                decoration: const BoxDecoration(
+                  color: Color(0xFFDCEFE2),
+                  shape: BoxShape.circle,
+                ),
+                child: profile.profileImageUrl.trim().isEmpty
+                    ? const Icon(
+                        Icons.storefront_outlined,
+                        size: 58,
+                        color: AppColors.campGreen,
+                      )
+                    : Image.network(
+                        profile.profileImageUrl.trim(),
+                        fit: BoxFit.cover,
+                        webHtmlElementStrategy:
+                            WebHtmlElementStrategy.prefer,
+                        errorBuilder: (
+                          context,
+                          error,
+                          stackTrace,
+                        ) {
+                          return const Icon(
+                            Icons.storefront_outlined,
+                            size: 58,
+                            color: AppColors.campGreen,
+                          );
+                        },
+                      ),
               ),
             ),
-
             const SizedBox(height: 14),
-
             Text(
               profile.businessName.trim().isNotEmpty
                   ? profile.businessName
@@ -59,9 +81,7 @@ class ProviderProfilePage extends StatelessWidget {
                 fontWeight: FontWeight.bold,
               ),
             ),
-
             const SizedBox(height: 4),
-
             Text(
               profile.email,
               textAlign: TextAlign.center,
@@ -69,9 +89,7 @@ class ProviderProfilePage extends StatelessWidget {
                 color: Colors.black54,
               ),
             ),
-
             const SizedBox(height: 22),
-
             _ProviderProfileTile(
               icon: Icons.person_outline,
               title: 'Owner',
@@ -79,7 +97,6 @@ class ProviderProfilePage extends StatelessWidget {
                   ? 'Not added'
                   : profile.fullName,
             ),
-
             _ProviderProfileTile(
               icon: Icons.phone_outlined,
               title: 'Phone',
@@ -87,7 +104,6 @@ class ProviderProfilePage extends StatelessWidget {
                   ? 'Not added'
                   : profile.phone,
             ),
-
             _ProviderProfileTile(
               icon: Icons.location_on_outlined,
               title: 'Business location',
@@ -95,17 +111,23 @@ class ProviderProfilePage extends StatelessWidget {
                   ? 'Not added'
                   : profile.businessLocation,
             ),
-
+            _ProviderProfileTile(
+              icon: Icons.map_outlined,
+              title: 'Map location',
+              value: profile.hasBusinessCoordinates
+                  ? '${profile.businessLatitude.toStringAsFixed(5)}, '
+                      '${profile.businessLongitude.toStringAsFixed(5)}'
+                  : 'Not selected',
+            ),
             _ProviderProfileTile(
               icon: Icons.description_outlined,
               title: 'Description',
-              value: profile.businessDescription.trim().isEmpty
-                  ? 'Not added'
-                  : profile.businessDescription,
+              value:
+                  profile.businessDescription.trim().isEmpty
+                      ? 'Not added'
+                      : profile.businessDescription,
             ),
-
             const SizedBox(height: 18),
-
             ElevatedButton.icon(
               onPressed: () {
                 Navigator.push(
@@ -118,16 +140,32 @@ class ProviderProfilePage extends StatelessWidget {
                   ),
                 );
               },
-              icon: const Icon(
-                Icons.edit_outlined,
-              ),
+              icon: const Icon(Icons.edit_outlined),
               label: const Text(
                 'Edit Provider Profile',
               ),
             ),
-
             const SizedBox(height: 10),
-
+            OutlinedButton.icon(
+              onPressed: () {
+                Navigator.push(
+                  context,
+                  MaterialPageRoute(
+                    builder: (context) =>
+                        ProviderLocationPickerScreen(
+                      profile: profile,
+                    ),
+                  ),
+                );
+              },
+              icon: const Icon(Icons.add_location_alt_outlined),
+              label: Text(
+                profile.hasBusinessCoordinates
+                    ? 'Change Map Location'
+                    : 'Set Map Location',
+              ),
+            ),
+            const SizedBox(height: 10),
             OutlinedButton.icon(
               onPressed: () async {
                 await FirebaseAuth.instance.signOut();
@@ -140,87 +178,12 @@ class ProviderProfilePage extends StatelessWidget {
                   );
                 }
               },
-              icon: const Icon(
-                Icons.logout,
-              ),
-              label: const Text(
-                'Sign Out',
-              ),
+              icon: const Icon(Icons.logout),
+              label: const Text('Sign Out'),
             ),
           ],
         );
       },
-    );
-  }
-}
-
-class _ProviderProfilePicture extends StatelessWidget {
-  final String imageUrl;
-
-  const _ProviderProfilePicture({
-    required this.imageUrl,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    final String cleanUrl = imageUrl.trim();
-
-    return Container(
-      width: 116,
-      height: 116,
-      decoration: const BoxDecoration(
-        shape: BoxShape.circle,
-        color: Color(0xFFDCEFE2),
-      ),
-      clipBehavior: Clip.antiAlias,
-      child: cleanUrl.isEmpty
-          ? const Icon(
-              Icons.storefront_outlined,
-              size: 58,
-              color: AppColors.campGreen,
-            )
-          : Image.network(
-              cleanUrl,
-              width: 116,
-              height: 116,
-              fit: BoxFit.cover,
-              webHtmlElementStrategy:
-                  WebHtmlElementStrategy.prefer,
-              loadingBuilder: (
-                BuildContext context,
-                Widget child,
-                ImageChunkEvent? loadingProgress,
-              ) {
-                if (loadingProgress == null) {
-                  return child;
-                }
-
-                return const Center(
-                  child: CircularProgressIndicator(
-                    strokeWidth: 2,
-                  ),
-                );
-              },
-              errorBuilder: (
-                BuildContext context,
-                Object error,
-                StackTrace? stackTrace,
-              ) {
-                debugPrint(
-                  'PROVIDER PROFILE IMAGE URL: $cleanUrl',
-                );
-
-                debugPrint(
-                  'PROVIDER PROFILE IMAGE ERROR: $error',
-                );
-
-                return const Icon(
-                  Icons.storefront_outlined,
-                  size: 58,
-                  color: AppColors.campGreen,
-                );
-              },
-            ),
     );
   }
 }
@@ -239,9 +202,7 @@ class _ProviderProfileTile extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Container(
-      margin: const EdgeInsets.only(
-        bottom: 10,
-      ),
+      margin: const EdgeInsets.only(bottom: 10),
       padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
         color: Colors.white,
@@ -253,17 +214,11 @@ class _ProviderProfileTile extends StatelessWidget {
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Icon(
-            icon,
-            color: AppColors.campGreen,
-          ),
-
+          Icon(icon, color: AppColors.campGreen),
           const SizedBox(width: 12),
-
           Expanded(
             child: Column(
-              crossAxisAlignment:
-                  CrossAxisAlignment.start,
+              crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
                   title,
@@ -272,9 +227,7 @@ class _ProviderProfileTile extends StatelessWidget {
                     fontSize: 12,
                   ),
                 ),
-
                 const SizedBox(height: 3),
-
                 Text(value),
               ],
             ),

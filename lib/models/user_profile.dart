@@ -12,6 +12,8 @@ class UserProfile {
   final String businessName;
   final String businessDescription;
   final String businessLocation;
+  final double businessLatitude;
+  final double businessLongitude;
 
   const UserProfile({
     required this.uid,
@@ -25,7 +27,17 @@ class UserProfile {
     required this.businessName,
     required this.businessDescription,
     required this.businessLocation,
+    required this.businessLatitude,
+    required this.businessLongitude,
   });
+
+  bool get hasBusinessCoordinates {
+    return businessLatitude >= -90 &&
+        businessLatitude <= 90 &&
+        businessLongitude >= -180 &&
+        businessLongitude <= 180 &&
+        !(businessLatitude == 0 && businessLongitude == 0);
+  }
 
   factory UserProfile.empty(String uid) {
     return UserProfile(
@@ -40,12 +52,14 @@ class UserProfile {
       businessName: '',
       businessDescription: '',
       businessLocation: '',
+      businessLatitude: 0,
+      businessLongitude: 0,
     );
   }
 
   factory UserProfile.fromDocument(
-      DocumentSnapshot<Map<String, dynamic>> document,
-      ) {
+    DocumentSnapshot<Map<String, dynamic>> document,
+  ) {
     final Map<String, dynamic> data =
         document.data() ?? <String, dynamic>{};
 
@@ -60,17 +74,21 @@ class UserProfile {
       phone: data['phone']?.toString() ?? '',
       address: data['address']?.toString() ?? '',
       profileImageUrl:
-      data['profileImageUrl']?.toString() ?? '',
+          data['profileImageUrl']?.toString() ?? '',
       roles: roleData is List
           ? roleData.map((item) => item.toString()).toList()
           : <String>[],
       activeRole: data['activeRole']?.toString() ?? '',
       businessName:
-      data['businessName']?.toString() ?? '',
+          data['businessName']?.toString() ?? '',
       businessDescription:
-      data['businessDescription']?.toString() ?? '',
+          data['businessDescription']?.toString() ?? '',
       businessLocation:
-      data['businessLocation']?.toString() ?? '',
+          data['businessLocation']?.toString() ?? '',
+      businessLatitude:
+          _toDouble(data['businessLatitude']),
+      businessLongitude:
+          _toDouble(data['businessLongitude']),
     );
   }
 
@@ -86,6 +104,8 @@ class UserProfile {
       'businessName': businessName.trim(),
       'businessDescription': businessDescription.trim(),
       'businessLocation': businessLocation.trim(),
+      'businessLatitude': businessLatitude,
+      'businessLongitude': businessLongitude,
     };
   }
 
@@ -100,6 +120,8 @@ class UserProfile {
     String? businessName,
     String? businessDescription,
     String? businessLocation,
+    double? businessLatitude,
+    double? businessLongitude,
   }) {
     return UserProfile(
       uid: uid,
@@ -108,14 +130,26 @@ class UserProfile {
       phone: phone ?? this.phone,
       address: address ?? this.address,
       profileImageUrl:
-      profileImageUrl ?? this.profileImageUrl,
+          profileImageUrl ?? this.profileImageUrl,
       roles: roles ?? this.roles,
       activeRole: activeRole ?? this.activeRole,
       businessName: businessName ?? this.businessName,
       businessDescription:
-      businessDescription ?? this.businessDescription,
+          businessDescription ?? this.businessDescription,
       businessLocation:
-      businessLocation ?? this.businessLocation,
+          businessLocation ?? this.businessLocation,
+      businessLatitude:
+          businessLatitude ?? this.businessLatitude,
+      businessLongitude:
+          businessLongitude ?? this.businessLongitude,
     );
+  }
+
+  static double _toDouble(dynamic value) {
+    if (value is num) {
+      return value.toDouble();
+    }
+
+    return double.tryParse(value?.toString() ?? '') ?? 0;
   }
 }
