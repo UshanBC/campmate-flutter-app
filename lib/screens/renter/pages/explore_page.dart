@@ -1,6 +1,9 @@
 import 'package:flutter/material.dart';
 
 import '../../../constants/app_colors.dart';
+import '../../../models/camping_spot.dart';
+import '../../../services/camping_spot_service.dart';
+import '../camping_spot_details_screen.dart';
 
 class ExplorePage extends StatefulWidget {
   const ExplorePage({super.key});
@@ -10,430 +13,397 @@ class ExplorePage extends StatefulWidget {
 }
 
 class _ExplorePageState extends State<ExplorePage> {
-  String _selectedFilter = 'all';
+  final CampingSpotService _spotService = CampingSpotService();
+
+  final TextEditingController _searchController = TextEditingController();
+
+  String _searchText = '';
+
+  @override
+  void dispose() {
+    _searchController.dispose();
+    super.dispose();
+  }
+
+  void _openDetails(CampingSpot spot) {
+    Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (context) => CampingSpotDetailsScreen(campingSpot: spot),
+      ),
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
-    final bool showCampingSpots =
-        _selectedFilter == 'all' || _selectedFilter == 'spots';
-    final bool showProviders =
-        _selectedFilter == 'all' || _selectedFilter == 'providers';
+    return StreamBuilder<List<CampingSpot>>(
+      stream: _spotService.getActiveCampingSpots(),
+      builder: (context, snapshot) {
+        if (snapshot.hasError) {
+          return _ExploreError(message: snapshot.error.toString());
+        }
 
-    return SingleChildScrollView(
-      padding: const EdgeInsets.all(16),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          TextField(
-            readOnly: true,
-            decoration: InputDecoration(
-              hintText: 'Search camping spots or gear...',
-              prefixIcon: const Icon(Icons.search),
-              suffixIcon: IconButton(
-                onPressed: () {},
-                icon: const Icon(Icons.tune),
-              ),
-            ),
-          ),
+        if (snapshot.connectionState == ConnectionState.waiting) {
+          return const Center(child: CircularProgressIndicator());
+        }
 
-          const SizedBox(height: 16),
+        final List<CampingSpot> allSpots = snapshot.data ?? [];
 
-          Row(
-            children: [
-              _filterButton(
-                label: 'All',
-                value: 'all',
-              ),
-              const SizedBox(width: 8),
-              _filterButton(
-                label: 'Camping Spots',
-                value: 'spots',
-              ),
-              const SizedBox(width: 8),
-              _filterButton(
-                label: 'Gear Providers',
-                value: 'providers',
-              ),
-            ],
-          ),
+        final String query = _searchText.trim().toLowerCase();
 
-          const SizedBox(height: 20),
+        final List<CampingSpot> spots = allSpots.where((spot) {
+          return query.isEmpty ||
+              spot.name.toLowerCase().contains(query) ||
+              spot.location.toLowerCase().contains(query) ||
+              spot.description.toLowerCase().contains(query) ||
+              spot.facilities.any(
+                (facility) => facility.toLowerCase().contains(query),
+              );
+        }).toList();
 
-          Container(
-            height: 260,
-            width: double.infinity,
-            decoration: BoxDecoration(
-              color: const Color(0xFFDCEFE2),
-              borderRadius: BorderRadius.circular(18),
-              border: Border.all(
-                color: AppColors.borderColor,
-              ),
-            ),
-            child: const Column(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                Icon(
-                  Icons.map_outlined,
-                  size: 70,
-                  color: AppColors.campGreen,
+        return CustomScrollView(
+          slivers: [
+            SliverToBoxAdapter(
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(16, 16, 16, 10),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    const Text(
+                      'Discover Camping Spots',
+                      style: TextStyle(
+                        fontSize: 24,
+                        fontWeight: FontWeight.bold,
+                        color: AppColors.darkGreen,
+                      ),
+                    ),
+
+                    const SizedBox(height: 6),
+
+                    const Text(
+                      'Find camping locations and view their facilities.',
+                      style: TextStyle(color: Colors.black54),
+                    ),
+
+                    const SizedBox(height: 16),
+
+                    TextField(
+                      controller: _searchController,
+                      onChanged: (value) {
+                        setState(() {
+                          _searchText = value;
+                        });
+                      },
+                      decoration: InputDecoration(
+                        hintText: 'Search by name, location or facility',
+                        prefixIcon: const Icon(Icons.search),
+                        suffixIcon: _searchText.trim().isEmpty
+                            ? null
+                            : IconButton(
+                                onPressed: () {
+                                  _searchController.clear();
+
+                                  setState(() {
+                                    _searchText = '';
+                                  });
+                                },
+                                icon: const Icon(Icons.close),
+                              ),
+                      ),
+                    ),
+
+                    const SizedBox(height: 18),
+
+                    Text(
+                      '${spots.length} camping spot${spots.length == 1 ? '' : 's'}',
+                      style: const TextStyle(
+                        fontSize: 16,
+                        fontWeight: FontWeight.bold,
+                      ),
+                    ),
+                  ],
                 ),
-                SizedBox(height: 12),
-                Text(
-                  'Explore Map',
-                  style: TextStyle(
-                    fontSize: 22,
-                    fontWeight: FontWeight.bold,
-                    color: AppColors.darkGreen,
-                  ),
-                ),
-                SizedBox(height: 6),
-                Text(
-                  'Google Maps will be added in a later stage.',
-                  textAlign: TextAlign.center,
-                  style: TextStyle(
-                    color: Colors.black54,
-                  ),
-                ),
-              ],
-            ),
-          ),
-
-          if (showCampingSpots) ...[
-            const SizedBox(height: 24),
-            _sectionTitle(
-              title: 'Nearby Camping Spots',
-              onSeeAll: () {},
-            ),
-            const SizedBox(height: 12),
-            SizedBox(
-              height: 190,
-              child: ListView(
-                scrollDirection: Axis.horizontal,
-                children: const [
-                  _CampingSpotCard(
-                    name: 'Hanthana Camping',
-                    location: 'Kandy',
-                    rating: '4.6',
-                    imagePath: 'assets/images/camping_login.png',
-                  ),
-                  SizedBox(width: 12),
-                  _CampingSpotCard(
-                    name: 'Knuckles Camp',
-                    location: 'Matale',
-                    rating: '4.8',
-                    imagePath: 'assets/images/camping_login.png',
-                  ),
-                  SizedBox(width: 12),
-                  _CampingSpotCard(
-                    name: 'Meemure Camp',
-                    location: 'Kandy',
-                    rating: '4.7',
-                    imagePath: 'assets/images/camping_login.png',
-                  ),
-                ],
               ),
             ),
+
+            if (spots.isEmpty)
+              SliverFillRemaining(
+                hasScrollBody: false,
+                child: _EmptyExplore(hasAnySpot: allSpots.isNotEmpty),
+              )
+            else
+              SliverPadding(
+                padding: const EdgeInsets.fromLTRB(12, 4, 12, 24),
+                sliver: SliverLayoutBuilder(
+                  builder: (context, constraints) {
+                    final double width = constraints.crossAxisExtent;
+
+                    int columns = 1;
+
+                    if (width >= 1100) {
+                      columns = 4;
+                    } else if (width >= 750) {
+                      columns = 3;
+                    } else if (width >= 520) {
+                      columns = 2;
+                    }
+
+                    return SliverGrid(
+                      delegate: SliverChildBuilderDelegate((context, index) {
+                        final CampingSpot spot = spots[index];
+
+                        return _CampingSpotCard(
+                          spot: spot,
+                          onTap: () {
+                            _openDetails(spot);
+                          },
+                        );
+                      }, childCount: spots.length),
+                      gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+                        crossAxisCount: columns,
+                        mainAxisSpacing: 12,
+                        crossAxisSpacing: 12,
+                        childAspectRatio: columns == 1 ? 1.45 : 0.82,
+                      ),
+                    );
+                  },
+                ),
+              ),
           ],
-
-          if (showProviders) ...[
-            const SizedBox(height: 24),
-            _sectionTitle(
-              title: 'Nearby Gear Providers',
-              onSeeAll: () {},
-            ),
-            const SizedBox(height: 12),
-            const _ProviderCard(
-              name: 'Outdoor Hub Kandy',
-              distance: '2.4 km away',
-              rating: '4.7',
-            ),
-            const SizedBox(height: 10),
-            const _ProviderCard(
-              name: 'Camp Gear LK',
-              distance: '3.1 km away',
-              rating: '4.5',
-            ),
-          ],
-        ],
-      ),
-    );
-  }
-
-  Widget _filterButton({
-    required String label,
-    required String value,
-  }) {
-    final bool selected = _selectedFilter == value;
-
-    return Expanded(
-      child: InkWell(
-        borderRadius: BorderRadius.circular(12),
-        onTap: () {
-          setState(() {
-            _selectedFilter = value;
-          });
-        },
-        child: Container(
-          padding: const EdgeInsets.symmetric(
-            horizontal: 8,
-            vertical: 12,
-          ),
-          decoration: BoxDecoration(
-            color: selected ? AppColors.campGreen : Colors.white,
-            borderRadius: BorderRadius.circular(12),
-            border: Border.all(
-              color:
-                  selected ? AppColors.campGreen : AppColors.borderColor,
-            ),
-          ),
-          child: Text(
-            label,
-            textAlign: TextAlign.center,
-            style: TextStyle(
-              color: selected ? Colors.white : Colors.black87,
-              fontSize: 12,
-              fontWeight: FontWeight.w500,
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-
-  Widget _sectionTitle({
-    required String title,
-    required VoidCallback onSeeAll,
-  }) {
-    return Row(
-      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-      children: [
-        Text(
-          title,
-          style: const TextStyle(
-            fontSize: 18,
-            fontWeight: FontWeight.bold,
-          ),
-        ),
-        TextButton(
-          onPressed: onSeeAll,
-          child: const Text(
-            'See All',
-            style: TextStyle(
-              color: AppColors.campGreen,
-            ),
-          ),
-        ),
-      ],
+        );
+      },
     );
   }
 }
 
 class _CampingSpotCard extends StatelessWidget {
-  final String name;
-  final String location;
-  final String rating;
-  final String imagePath;
+  final CampingSpot spot;
+  final VoidCallback onTap;
 
-  const _CampingSpotCard({
-    required this.name,
-    required this.location,
-    required this.rating,
-    required this.imagePath,
-  });
+  const _CampingSpotCard({required this.spot, required this.onTap});
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      width: 155,
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(
-          color: AppColors.borderColor,
-        ),
-      ),
+    return Material(
+      color: Colors.white,
+      borderRadius: BorderRadius.circular(16),
       clipBehavior: Clip.antiAlias,
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          SizedBox(
-            height: 95,
-            width: double.infinity,
-            child: Image.asset(
-              imagePath,
-              fit: BoxFit.cover,
-              errorBuilder: (
-                BuildContext context,
-                Object error,
-                StackTrace? stackTrace,
-              ) {
-                return const ColoredBox(
-                  color: Color(0xFFDCEFE2),
-                  child: Center(
-                    child: Icon(
-                      Icons.landscape,
-                      size: 50,
-                      color: AppColors.campGreen,
-                    ),
-                  ),
-                );
-              },
-            ),
+      child: InkWell(
+        onTap: onTap,
+        child: Container(
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(16),
+            border: Border.all(color: AppColors.borderColor),
           ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Expanded(flex: 5, child: _CardImage(imageUrl: spot.imageUrl)),
 
-          Expanded(
-            child: Padding(
-              padding: const EdgeInsets.fromLTRB(
-                10,
-                8,
-                10,
-                6,
-              ),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    name,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(
-                      fontWeight: FontWeight.bold,
-                      fontSize: 14,
-                    ),
-                  ),
-
-                  const SizedBox(height: 3),
-
-                  Text(
-                    location,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(
-                      color: Colors.black54,
-                      fontSize: 12,
-                    ),
-                  ),
-
-                  const Spacer(),
-
-                  Row(
+              Expanded(
+                flex: 4,
+                child: Padding(
+                  padding: const EdgeInsets.all(12),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      const Icon(
-                        Icons.star,
-                        size: 15,
-                        color: Colors.amber,
-                      ),
-                      const SizedBox(width: 3),
                       Text(
-                        rating,
+                        spot.name,
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
                         style: const TextStyle(
-                          fontSize: 12,
+                          fontSize: 16,
+                          fontWeight: FontWeight.bold,
+                        ),
+                      ),
+
+                      const SizedBox(height: 7),
+
+                      Row(
+                        children: [
+                          const Icon(
+                            Icons.location_on_outlined,
+                            size: 16,
+                            color: AppColors.campGreen,
+                          ),
+                          const SizedBox(width: 4),
+                          Expanded(
+                            child: Text(
+                              spot.location,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: const TextStyle(
+                                fontSize: 12,
+                                color: Colors.black54,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+
+                      const Spacer(),
+
+                      Row(
+                        children: [
+                          const Icon(Icons.star, size: 17, color: Colors.amber),
+                          const SizedBox(width: 4),
+                          Text(
+                            spot.reviewCount == 0
+                                ? 'No ratings'
+                                : spot.rating.toStringAsFixed(1),
+                            style: const TextStyle(fontSize: 12),
+                          ),
+                          const Spacer(),
+                          Text(
+                            spot.entryFee <= 0
+                                ? 'Free'
+                                : 'Rs. ${spot.entryFee.toStringAsFixed(0)}',
+                            style: const TextStyle(
+                              color: AppColors.campGreen,
+                              fontWeight: FontWeight.bold,
+                            ),
+                          ),
+                        ],
+                      ),
+
+                      const SizedBox(height: 8),
+
+                      SizedBox(
+                        width: double.infinity,
+                        height: 36,
+                        child: ElevatedButton(
+                          onPressed: onTap,
+                          child: const Text('View Details'),
                         ),
                       ),
                     ],
                   ),
-                ],
+                ),
               ),
-            ),
+            ],
           ),
-        ],
+        ),
       ),
     );
   }
 }
 
-class _ProviderCard extends StatelessWidget {
-  final String name;
-  final String distance;
-  final String rating;
+class _CardImage extends StatelessWidget {
+  final String imageUrl;
 
-  const _ProviderCard({
-    required this.name,
-    required this.distance,
-    required this.rating,
-  });
+  const _CardImage({required this.imageUrl});
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.all(12),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(14),
-        border: Border.all(
-          color: AppColors.borderColor,
+    final String cleanUrl = imageUrl.trim();
+
+    if (cleanUrl.isEmpty) {
+      return const ColoredBox(
+        color: Color(0xFFDCEFE2),
+        child: Center(
+          child: Icon(
+            Icons.landscape_outlined,
+            size: 60,
+            color: AppColors.campGreen,
+          ),
         ),
-      ),
-      child: Row(
-        children: [
-          const CircleAvatar(
-            radius: 27,
-            backgroundColor: Color(0xFFDCEFE2),
+      );
+    }
+
+    return Image.network(
+      cleanUrl,
+      width: double.infinity,
+      height: double.infinity,
+      fit: BoxFit.cover,
+      webHtmlElementStrategy: WebHtmlElementStrategy.prefer,
+      errorBuilder: (context, error, stackTrace) {
+        return const ColoredBox(
+          color: Color(0xFFDCEFE2),
+          child: Center(
             child: Icon(
-              Icons.storefront_outlined,
+              Icons.broken_image_outlined,
+              size: 50,
               color: AppColors.campGreen,
             ),
           ),
+        );
+      },
+    );
+  }
+}
 
-          const SizedBox(width: 12),
+class _EmptyExplore extends StatelessWidget {
+  final bool hasAnySpot;
 
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  name,
-                  style: const TextStyle(
-                    fontWeight: FontWeight.bold,
-                  ),
-                ),
+  const _EmptyExplore({required this.hasAnySpot});
 
-                const SizedBox(height: 4),
-
-                Wrap(
-                  crossAxisAlignment: WrapCrossAlignment.center,
-                  spacing: 8,
-                  children: [
-                    Text(
-                      distance,
-                      style: const TextStyle(
-                        color: Colors.black54,
-                        fontSize: 12,
-                      ),
-                    ),
-                    Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        const Icon(
-                          Icons.star,
-                          color: Colors.amber,
-                          size: 15,
-                        ),
-                        const SizedBox(width: 2),
-                        Text(rating),
-                      ],
-                    ),
-                  ],
-                ),
-              ],
+  @override
+  Widget build(BuildContext context) {
+    return Center(
+      child: Padding(
+        padding: const EdgeInsets.all(28),
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            const Icon(
+              Icons.landscape_outlined,
+              size: 90,
+              color: AppColors.campGreen,
             ),
-          ),
-
-          const SizedBox(width: 8),
-
-          SizedBox(
-            width: 76,
-            height: 40,
-            child: ElevatedButton(
-              onPressed: () {},
-              style: ElevatedButton.styleFrom(
-                minimumSize: const Size(76, 40),
-                padding: EdgeInsets.zero,
+            const SizedBox(height: 16),
+            Text(
+              hasAnySpot
+                  ? 'No matching camping spots'
+                  : 'No camping spots available yet',
+              textAlign: TextAlign.center,
+              style: const TextStyle(
+                fontSize: 21,
+                fontWeight: FontWeight.bold,
+                color: AppColors.darkGreen,
               ),
-              child: const Text('View'),
             ),
-          ),
-        ],
+            const SizedBox(height: 8),
+            Text(
+              hasAnySpot
+                  ? 'Try a different search.'
+                  : 'Camping spots added by the administrator will appear here.',
+              textAlign: TextAlign.center,
+              style: const TextStyle(color: Colors.black54),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _ExploreError extends StatelessWidget {
+  final String message;
+
+  const _ExploreError({required this.message});
+
+  @override
+  Widget build(BuildContext context) {
+    return Center(
+      child: Padding(
+        padding: const EdgeInsets.all(28),
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            const Icon(Icons.error_outline, size: 70, color: Colors.red),
+            const SizedBox(height: 14),
+            const Text(
+              'Unable to load camping spots',
+              style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold),
+            ),
+            const SizedBox(height: 8),
+            Text(
+              message,
+              textAlign: TextAlign.center,
+              style: const TextStyle(color: Colors.black54),
+            ),
+          ],
+        ),
       ),
     );
   }
