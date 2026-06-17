@@ -21,7 +21,7 @@ class GearReviewsScreen extends StatelessWidget {
     return Scaffold(
       backgroundColor: AppColors.lightBg,
       appBar: AppBar(
-        title: const Text('Reviews'),
+        title: const Text('Ratings and Reviews'),
         backgroundColor: AppColors.campGreen,
         foregroundColor: Colors.white,
       ),
@@ -29,26 +29,26 @@ class GearReviewsScreen extends StatelessWidget {
         stream: service.getGearReviews(gearId),
         builder: (context, snapshot) {
           if (snapshot.hasError) {
-            return Center(
-              child: Text(snapshot.error.toString()),
+            return _ReviewsError(
+              message: snapshot.error.toString(),
             );
           }
 
-          if (!snapshot.hasData) {
+          if (snapshot.connectionState ==
+              ConnectionState.waiting) {
             return const Center(
               child: CircularProgressIndicator(),
             );
           }
 
-          final List<ReviewModel> reviews = snapshot.data!;
+          final List<ReviewModel> reviews =
+              snapshot.data ?? [];
 
           if (reviews.isEmpty) {
-            return const Center(
-              child: Text('No reviews yet.'),
-            );
+            return _EmptyReviews(gearName: gearName);
           }
 
-          final double average =
+          final double averageRating =
               reviews.fold<double>(
                     0,
                     (sum, review) => sum + review.rating,
@@ -58,55 +58,86 @@ class GearReviewsScreen extends StatelessWidget {
           return ListView(
             padding: const EdgeInsets.all(16),
             children: [
-              Container(
-                padding: const EdgeInsets.all(18),
-                decoration: BoxDecoration(
-                  color: Colors.white,
-                  borderRadius: BorderRadius.circular(14),
-                  border: Border.all(
-                    color: AppColors.borderColor,
-                  ),
-                ),
-                child: Column(
-                  children: [
-                    Text(
-                      gearName,
-                      textAlign: TextAlign.center,
-                      style: const TextStyle(
-                        fontSize: 19,
-                        fontWeight: FontWeight.bold,
-                      ),
-                    ),
-                    const SizedBox(height: 10),
-                    Text(
-                      average.toStringAsFixed(1),
-                      style: const TextStyle(
-                        fontSize: 34,
-                        fontWeight: FontWeight.bold,
-                        color: AppColors.campGreen,
-                      ),
-                    ),
-                    const Icon(
-                      Icons.star,
-                      color: Colors.amber,
-                      size: 30,
-                    ),
-                    Text(
-                      '${reviews.length} review${reviews.length == 1 ? '' : 's'}',
-                      style: const TextStyle(
-                        color: Colors.black54,
-                      ),
-                    ),
-                  ],
+              _ReviewSummaryCard(
+                gearName: gearName,
+                averageRating: averageRating,
+                reviewCount: reviews.length,
+              ),
+              const SizedBox(height: 16),
+              const Text(
+                'All Reviews',
+                style: TextStyle(
+                  fontSize: 19,
+                  fontWeight: FontWeight.bold,
                 ),
               ),
-              const SizedBox(height: 14),
+              const SizedBox(height: 10),
               ...reviews.map(
                 (review) => _ReviewCard(review: review),
               ),
             ],
           );
         },
+      ),
+    );
+  }
+}
+
+class _ReviewSummaryCard extends StatelessWidget {
+  final String gearName;
+  final double averageRating;
+  final int reviewCount;
+
+  const _ReviewSummaryCard({
+    required this.gearName,
+    required this.averageRating,
+    required this.reviewCount,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(20),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(
+          color: AppColors.borderColor,
+        ),
+      ),
+      child: Column(
+        children: [
+          Text(
+            gearName,
+            textAlign: TextAlign.center,
+            style: const TextStyle(
+              fontSize: 20,
+              fontWeight: FontWeight.bold,
+            ),
+          ),
+          const SizedBox(height: 14),
+          Text(
+            averageRating.toStringAsFixed(1),
+            style: const TextStyle(
+              fontSize: 38,
+              fontWeight: FontWeight.bold,
+              color: AppColors.campGreen,
+            ),
+          ),
+          const SizedBox(height: 6),
+          _StarDisplay(
+            rating: averageRating,
+            size: 28,
+          ),
+          const SizedBox(height: 8),
+          Text(
+            '$reviewCount review${reviewCount == 1 ? '' : 's'}',
+            style: const TextStyle(
+              color: Colors.black54,
+            ),
+          ),
+        ],
       ),
     );
   }
@@ -135,8 +166,10 @@ class _ReviewCard extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               const CircleAvatar(
+                radius: 22,
                 backgroundColor: Color(0xFFDCEFE2),
                 child: Icon(
                   Icons.person,
@@ -145,25 +178,30 @@ class _ReviewCard extends StatelessWidget {
               ),
               const SizedBox(width: 10),
               Expanded(
-                child: Text(
-                  review.renterName.trim().isEmpty
-                      ? 'CampMate Renter'
-                      : review.renterName,
-                  style: const TextStyle(
-                    fontWeight: FontWeight.bold,
-                  ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      review.renterName.trim().isEmpty
+                          ? 'CampMate Renter'
+                          : review.renterName,
+                      style: const TextStyle(
+                        fontWeight: FontWeight.bold,
+                      ),
+                    ),
+                    const SizedBox(height: 5),
+                    _StarDisplay(
+                      rating: review.rating,
+                      size: 18,
+                    ),
+                  ],
                 ),
               ),
-              Row(
-                children: [
-                  const Icon(
-                    Icons.star,
-                    color: Colors.amber,
-                    size: 18,
-                  ),
-                  const SizedBox(width: 3),
-                  Text(review.rating.toStringAsFixed(1)),
-                ],
+              Text(
+                review.rating.toStringAsFixed(1),
+                style: const TextStyle(
+                  fontWeight: FontWeight.bold,
+                ),
               ),
             ],
           ),
@@ -174,8 +212,156 @@ class _ReviewCard extends StatelessWidget {
               style: const TextStyle(height: 1.4),
             ),
           ],
+          if (review.createdAt != null) ...[
+            const SizedBox(height: 10),
+            Text(
+              _formatDate(review.createdAt!),
+              style: const TextStyle(
+                color: Colors.black45,
+                fontSize: 11,
+              ),
+            ),
+          ],
         ],
       ),
     );
   }
+}
+
+class _StarDisplay extends StatelessWidget {
+  final double rating;
+  final double size;
+
+  const _StarDisplay({
+    required this.rating,
+    required this.size,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: List.generate(5, (index) {
+        final double starNumber = index + 1.0;
+
+        final IconData icon = rating >= starNumber
+            ? Icons.star
+            : rating >= starNumber - 0.5
+                ? Icons.star_half
+                : Icons.star_border;
+
+        return Icon(
+          icon,
+          size: size,
+          color: Colors.amber,
+        );
+      }),
+    );
+  }
+}
+
+class _EmptyReviews extends StatelessWidget {
+  final String gearName;
+
+  const _EmptyReviews({
+    required this.gearName,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Center(
+      child: Padding(
+        padding: const EdgeInsets.all(28),
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            const Icon(
+              Icons.rate_review_outlined,
+              size: 85,
+              color: AppColors.campGreen,
+            ),
+            const SizedBox(height: 16),
+            const Text(
+              'No Reviews Yet',
+              style: TextStyle(
+                fontSize: 22,
+                fontWeight: FontWeight.bold,
+                color: AppColors.darkGreen,
+              ),
+            ),
+            const SizedBox(height: 8),
+            Text(
+              'No renter has reviewed "$gearName" yet.',
+              textAlign: TextAlign.center,
+              style: const TextStyle(
+                color: Colors.black54,
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _ReviewsError extends StatelessWidget {
+  final String message;
+
+  const _ReviewsError({
+    required this.message,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Center(
+      child: Padding(
+        padding: const EdgeInsets.all(28),
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            const Icon(
+              Icons.error_outline,
+              size: 70,
+              color: Colors.red,
+            ),
+            const SizedBox(height: 14),
+            const Text(
+              'Unable to load reviews',
+              style: TextStyle(
+                fontSize: 20,
+                fontWeight: FontWeight.bold,
+              ),
+            ),
+            const SizedBox(height: 8),
+            Text(
+              message,
+              textAlign: TextAlign.center,
+              style: const TextStyle(
+                color: Colors.black54,
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+String _formatDate(DateTime date) {
+  const List<String> months = [
+    'Jan',
+    'Feb',
+    'Mar',
+    'Apr',
+    'May',
+    'Jun',
+    'Jul',
+    'Aug',
+    'Sep',
+    'Oct',
+    'Nov',
+    'Dec',
+  ];
+
+  return '${date.day} ${months[date.month - 1]} ${date.year}';
 }

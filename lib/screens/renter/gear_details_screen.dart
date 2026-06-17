@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../../constants/app_colors.dart';
 import '../../models/gear_item.dart';
 import 'create_booking_screen.dart';
+import 'gear_reviews_screen.dart';
 
 class GearDetailsScreen extends StatelessWidget {
   final GearItem gearItem;
@@ -12,9 +13,7 @@ class GearDetailsScreen extends StatelessWidget {
     required this.gearItem,
   });
 
-  void _openBookingScreen(
-      BuildContext context,
-      ) {
+  void _openBookingScreen(BuildContext context) {
     Navigator.push(
       context,
       MaterialPageRoute(
@@ -25,25 +24,29 @@ class GearDetailsScreen extends StatelessWidget {
     );
   }
 
-  void _showProviderDetails(
-      BuildContext context,
-      ) {
+  void _openReviewsScreen(BuildContext context) {
+    Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (context) => GearReviewsScreen(
+          gearId: gearItem.id,
+          gearName: gearItem.name,
+        ),
+      ),
+    );
+  }
+
+  void _showProviderDetails(BuildContext context) {
     showModalBottomSheet<void>(
       context: context,
       showDragHandle: true,
       builder: (context) {
         return SafeArea(
           child: Padding(
-            padding: const EdgeInsets.fromLTRB(
-              20,
-              8,
-              20,
-              24,
-            ),
+            padding: const EdgeInsets.fromLTRB(20, 8, 20, 24),
             child: Column(
               mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment:
-              CrossAxisAlignment.start,
+              crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 const Text(
                   'Provider Information',
@@ -57,8 +60,7 @@ class GearDetailsScreen extends StatelessWidget {
                   children: [
                     const CircleAvatar(
                       radius: 28,
-                      backgroundColor:
-                      Color(0xFFDCEFE2),
+                      backgroundColor: Color(0xFFDCEFE2),
                       child: Icon(
                         Icons.storefront_outlined,
                         color: AppColors.campGreen,
@@ -67,8 +69,7 @@ class GearDetailsScreen extends StatelessWidget {
                     const SizedBox(width: 12),
                     Expanded(
                       child: Column(
-                        crossAxisAlignment:
-                        CrossAxisAlignment.start,
+                        crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           Text(
                             gearItem.providerName.trim().isEmpty
@@ -93,7 +94,7 @@ class GearDetailsScreen extends StatelessWidget {
                 ),
                 const SizedBox(height: 18),
                 const Text(
-                  'More provider profile information will be added in the profile stage.',
+                  'More provider profile information will be added later.',
                   style: TextStyle(
                     color: Colors.black54,
                   ),
@@ -120,23 +121,16 @@ class GearDetailsScreen extends StatelessWidget {
           children: [
             Expanded(
               child: ListView(
-                padding: const EdgeInsets.only(
-                  bottom: 20,
-                ),
+                padding: const EdgeInsets.only(bottom: 20),
                 children: [
-                  _DetailsImage(
-                    imageUrl: gearItem.imageUrl,
-                  ),
-
+                  _DetailsImage(imageUrl: gearItem.imageUrl),
                   Padding(
                     padding: const EdgeInsets.all(18),
                     child: Column(
-                      crossAxisAlignment:
-                      CrossAxisAlignment.start,
+                      crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Row(
-                          crossAxisAlignment:
-                          CrossAxisAlignment.start,
+                          crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
                             Expanded(
                               child: Text(
@@ -148,8 +142,7 @@ class GearDetailsScreen extends StatelessWidget {
                               ),
                             ),
                             Container(
-                              padding:
-                              const EdgeInsets.symmetric(
+                              padding: const EdgeInsets.symmetric(
                                 horizontal: 10,
                                 vertical: 6,
                               ),
@@ -157,8 +150,7 @@ class GearDetailsScreen extends StatelessWidget {
                                 color: gearItem.isAvailable
                                     ? const Color(0xFFE2F3E7)
                                     : const Color(0xFFFFE5E5),
-                                borderRadius:
-                                BorderRadius.circular(20),
+                                borderRadius: BorderRadius.circular(20),
                               ),
                               child: Text(
                                 gearItem.isAvailable
@@ -175,9 +167,7 @@ class GearDetailsScreen extends StatelessWidget {
                             ),
                           ],
                         ),
-
                         const SizedBox(height: 10),
-
                         Wrap(
                           spacing: 18,
                           runSpacing: 8,
@@ -192,16 +182,13 @@ class GearDetailsScreen extends StatelessWidget {
                             ),
                           ],
                         ),
-
                         const SizedBox(height: 18),
-
                         Container(
                           width: double.infinity,
                           padding: const EdgeInsets.all(16),
                           decoration: BoxDecoration(
                             color: Colors.white,
-                            borderRadius:
-                            BorderRadius.circular(14),
+                            borderRadius: BorderRadius.circular(14),
                             border: Border.all(
                               color: AppColors.borderColor,
                             ),
@@ -210,8 +197,7 @@ class GearDetailsScreen extends StatelessWidget {
                             children: [
                               Expanded(
                                 child: Column(
-                                  crossAxisAlignment:
-                                  CrossAxisAlignment.start,
+                                  crossAxisAlignment: CrossAxisAlignment.start,
                                   children: [
                                     const Text(
                                       'Rental price',
@@ -240,9 +226,7 @@ class GearDetailsScreen extends StatelessWidget {
                             ],
                           ),
                         ),
-
                         const SizedBox(height: 22),
-
                         const Text(
                           'Description',
                           style: TextStyle(
@@ -250,19 +234,17 @@ class GearDetailsScreen extends StatelessWidget {
                             fontWeight: FontWeight.bold,
                           ),
                         ),
-
                         const SizedBox(height: 8),
-
                         Text(
-                          gearItem.description,
+                          gearItem.description.trim().isEmpty
+                              ? 'No description added.'
+                              : gearItem.description,
                           style: const TextStyle(
                             color: Colors.black87,
                             height: 1.5,
                           ),
                         ),
-
                         const SizedBox(height: 22),
-
                         const Text(
                           'Pickup Location',
                           style: TextStyle(
@@ -270,16 +252,13 @@ class GearDetailsScreen extends StatelessWidget {
                             fontWeight: FontWeight.bold,
                           ),
                         ),
-
                         const SizedBox(height: 10),
-
                         Container(
                           width: double.infinity,
                           padding: const EdgeInsets.all(14),
                           decoration: BoxDecoration(
                             color: Colors.white,
-                            borderRadius:
-                            BorderRadius.circular(14),
+                            borderRadius: BorderRadius.circular(14),
                             border: Border.all(
                               color: AppColors.borderColor,
                             ),
@@ -293,15 +272,15 @@ class GearDetailsScreen extends StatelessWidget {
                               const SizedBox(width: 10),
                               Expanded(
                                 child: Text(
-                                  gearItem.location,
+                                  gearItem.location.trim().isEmpty
+                                      ? 'Location not provided'
+                                      : gearItem.location,
                                 ),
                               ),
                             ],
                           ),
                         ),
-
                         const SizedBox(height: 22),
-
                         const Text(
                           'Provider',
                           style: TextStyle(
@@ -309,24 +288,17 @@ class GearDetailsScreen extends StatelessWidget {
                             fontWeight: FontWeight.bold,
                           ),
                         ),
-
                         const SizedBox(height: 10),
-
                         Material(
                           color: Colors.white,
-                          borderRadius:
-                          BorderRadius.circular(14),
+                          borderRadius: BorderRadius.circular(14),
                           child: InkWell(
-                            borderRadius:
-                            BorderRadius.circular(14),
-                            onTap: () {
-                              _showProviderDetails(context);
-                            },
+                            borderRadius: BorderRadius.circular(14),
+                            onTap: () => _showProviderDetails(context),
                             child: Container(
                               padding: const EdgeInsets.all(14),
                               decoration: BoxDecoration(
-                                borderRadius:
-                                BorderRadius.circular(14),
+                                borderRadius: BorderRadius.circular(14),
                                 border: Border.all(
                                   color: AppColors.borderColor,
                                 ),
@@ -335,8 +307,7 @@ class GearDetailsScreen extends StatelessWidget {
                                 children: [
                                   const CircleAvatar(
                                     radius: 25,
-                                    backgroundColor:
-                                    Color(0xFFDCEFE2),
+                                    backgroundColor: Color(0xFFDCEFE2),
                                     child: Icon(
                                       Icons.storefront_outlined,
                                       color: AppColors.campGreen,
@@ -346,17 +317,16 @@ class GearDetailsScreen extends StatelessWidget {
                                   Expanded(
                                     child: Column(
                                       crossAxisAlignment:
-                                      CrossAxisAlignment.start,
+                                          CrossAxisAlignment.start,
                                       children: [
                                         Text(
                                           gearItem.providerName
-                                              .trim()
-                                              .isEmpty
+                                                  .trim()
+                                                  .isEmpty
                                               ? 'CampMate Provider'
                                               : gearItem.providerName,
                                           style: const TextStyle(
-                                            fontWeight:
-                                            FontWeight.bold,
+                                            fontWeight: FontWeight.bold,
                                           ),
                                         ),
                                         const SizedBox(height: 4),
@@ -379,26 +349,68 @@ class GearDetailsScreen extends StatelessWidget {
                             ),
                           ),
                         ),
-
                         const SizedBox(height: 22),
-
-                        Row(
-                          children: [
-                            const Icon(
-                              Icons.star,
-                              size: 21,
-                              color: Colors.amber,
-                            ),
-                            const SizedBox(width: 6),
-                            Text(
-                              gearItem.reviewCount == 0
-                                  ? 'No reviews yet'
-                                  : '${gearItem.rating.toStringAsFixed(1)} (${gearItem.reviewCount} reviews)',
-                              style: const TextStyle(
-                                fontWeight: FontWeight.w600,
+                        const Text(
+                          'Ratings and Reviews',
+                          style: TextStyle(
+                            fontSize: 19,
+                            fontWeight: FontWeight.bold,
+                          ),
+                        ),
+                        const SizedBox(height: 10),
+                        Material(
+                          color: Colors.white,
+                          borderRadius: BorderRadius.circular(14),
+                          child: InkWell(
+                            borderRadius: BorderRadius.circular(14),
+                            onTap: () => _openReviewsScreen(context),
+                            child: Container(
+                              width: double.infinity,
+                              padding: const EdgeInsets.all(14),
+                              decoration: BoxDecoration(
+                                borderRadius: BorderRadius.circular(14),
+                                border: Border.all(
+                                  color: AppColors.borderColor,
+                                ),
+                              ),
+                              child: const Row(
+                                children: [
+                                  Icon(
+                                    Icons.star,
+                                    color: Colors.amber,
+                                    size: 26,
+                                  ),
+                                  SizedBox(width: 10),
+                                  Expanded(
+                                    child: Column(
+                                      crossAxisAlignment:
+                                          CrossAxisAlignment.start,
+                                      children: [
+                                        Text(
+                                          'View ratings and reviews',
+                                          style: TextStyle(
+                                            fontWeight: FontWeight.bold,
+                                          ),
+                                        ),
+                                        SizedBox(height: 3),
+                                        Text(
+                                          'See what other renters said about this gear.',
+                                          style: TextStyle(
+                                            color: Colors.black54,
+                                            fontSize: 12,
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+                                  ),
+                                  Icon(
+                                    Icons.arrow_forward_ios,
+                                    size: 17,
+                                  ),
+                                ],
                               ),
                             ),
-                          ],
+                          ),
                         ),
                       ],
                     ),
@@ -406,14 +418,8 @@ class GearDetailsScreen extends StatelessWidget {
                 ],
               ),
             ),
-
             Container(
-              padding: const EdgeInsets.fromLTRB(
-                16,
-                12,
-                16,
-                16,
-              ),
+              padding: const EdgeInsets.fromLTRB(16, 12, 16, 16),
               decoration: const BoxDecoration(
                 color: Colors.white,
                 boxShadow: [
@@ -426,23 +432,16 @@ class GearDetailsScreen extends StatelessWidget {
               ),
               child: ElevatedButton.icon(
                 onPressed: gearItem.isAvailable
-                    ? () {
-                  _openBookingScreen(context);
-                }
+                    ? () => _openBookingScreen(context)
                     : null,
-                icon: const Icon(
-                  Icons.calendar_month_outlined,
-                ),
+                icon: const Icon(Icons.calendar_month_outlined),
                 label: Text(
                   gearItem.isAvailable
                       ? 'Book This Gear'
                       : 'Currently Unavailable',
                 ),
                 style: ElevatedButton.styleFrom(
-                  minimumSize: const Size(
-                    double.infinity,
-                    52,
-                  ),
+                  minimumSize: const Size(double.infinity, 52),
                 ),
               ),
             ),
@@ -467,17 +466,11 @@ class _InlineInfo extends StatelessWidget {
     return Row(
       mainAxisSize: MainAxisSize.min,
       children: [
-        Icon(
-          icon,
-          size: 18,
-          color: AppColors.campGreen,
-        ),
+        Icon(icon, size: 18, color: AppColors.campGreen),
         const SizedBox(width: 6),
         Text(
           text,
-          style: const TextStyle(
-            color: Colors.black54,
-          ),
+          style: const TextStyle(color: Colors.black54),
         ),
       ],
     );
@@ -499,58 +492,46 @@ class _DetailsImage extends StatelessWidget {
       aspectRatio: 16 / 10,
       child: cleanUrl.isEmpty
           ? const ColoredBox(
-        color: Color(0xFFDCEFE2),
-        child: Center(
-          child: Icon(
-            Icons.inventory_2_outlined,
-            size: 90,
-            color: AppColors.campGreen,
-          ),
-        ),
-      )
-          : Image.network(
-        cleanUrl,
-        width: double.infinity,
-        fit: BoxFit.cover,
-        webHtmlElementStrategy:
-        WebHtmlElementStrategy.prefer,
-        loadingBuilder: (
-            context,
-            child,
-            progress,
-            ) {
-          if (progress == null) {
-            return child;
-          }
-
-          return const ColoredBox(
-            color: Color(0xFFDCEFE2),
-            child: Center(
-              child: CircularProgressIndicator(),
-            ),
-          );
-        },
-        errorBuilder: (
-            context,
-            error,
-            stackTrace,
-            ) {
-          debugPrint(
-            'DETAIL IMAGE ERROR: $error',
-          );
-
-          return const ColoredBox(
-            color: Color(0xFFDCEFE2),
-            child: Center(
-              child: Icon(
-                Icons.broken_image_outlined,
-                size: 75,
-                color: AppColors.campGreen,
+              color: Color(0xFFDCEFE2),
+              child: Center(
+                child: Icon(
+                  Icons.inventory_2_outlined,
+                  size: 90,
+                  color: AppColors.campGreen,
+                ),
               ),
+            )
+          : Image.network(
+              cleanUrl,
+              width: double.infinity,
+              fit: BoxFit.cover,
+              webHtmlElementStrategy:
+                  WebHtmlElementStrategy.prefer,
+              loadingBuilder: (context, child, progress) {
+                if (progress == null) {
+                  return child;
+                }
+
+                return const ColoredBox(
+                  color: Color(0xFFDCEFE2),
+                  child: Center(
+                    child: CircularProgressIndicator(),
+                  ),
+                );
+              },
+              errorBuilder: (context, error, stackTrace) {
+                return const ColoredBox(
+                  color: Color(0xFFDCEFE2),
+                  child: Center(
+                    child: Icon(
+                      Icons.broken_image_outlined,
+                      size: 75,
+                      color: AppColors.campGreen,
+                    ),
+                  ),
+                );
+              },
             ),
-          );
-        },
-      ),
     );
   }
 }
