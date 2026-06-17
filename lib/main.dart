@@ -9,15 +9,13 @@ import 'screens/auth/login_screen.dart';
 import 'screens/auth/signup_screen.dart';
 import 'screens/admin/admin_home.dart';
 import 'screens/provider/provider_main_screen.dart';
-import 'screens/renter/renter_home.dart';
+import 'screens/renter/renter_main_screen.dart';
 import 'screens/choose_role_screen.dart';
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
 
-  await Firebase.initializeApp(
-    options: DefaultFirebaseOptions.currentPlatform,
-  );
+  await Firebase.initializeApp(options: DefaultFirebaseOptions.currentPlatform);
 
   runApp(const CampMateApp());
 }
@@ -77,7 +75,7 @@ class CampMateApp extends StatelessWidget {
         '/signup': (context) => const SignupScreen(),
         '/admin': (context) => const AdminHome(),
         '/provider': (context) => const ProviderMainScreen(),
-        '/renter': (context) => const RenterHome(),
+        '/renter': (context) => const RenterMainScreen(),
         '/choose-role': (context) => const ChooseRoleScreen(),
       },
     );
