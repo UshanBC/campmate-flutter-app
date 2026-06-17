@@ -44,6 +44,10 @@ class BookingService {
       throw StateError('This gear is currently unavailable.');
     }
 
+    if (gearItem.providerId == user.uid) {
+      throw StateError('You cannot book your own gear listing.');
+    }
+
     final DateTime normalizedStart = DateTime(
       startDate.year,
       startDate.month,
@@ -56,11 +60,8 @@ class BookingService {
       endDate.day,
     );
 
-    final DateTime today = DateTime(
-      DateTime.now().year,
-      DateTime.now().month,
-      DateTime.now().day,
-    );
+    final DateTime now = DateTime.now();
+    final DateTime today = DateTime(now.year, now.month, now.day);
 
     if (normalizedStart.isBefore(today)) {
       throw ArgumentError('Start date cannot be in the past.');
@@ -70,22 +71,6 @@ class BookingService {
       throw ArgumentError('End date cannot be before start date.');
     }
 
-    if (gearItem.providerId == user.uid) {
-      throw StateError('You cannot book your own gear listing.');
-    }
-
-    final bool hasConflict = await hasBookingConflict(
-      gearId: gearItem.id,
-      startDate: normalizedStart,
-      endDate: normalizedEnd,
-    );
-
-    if (hasConflict) {
-      throw StateError(
-        'This gear already has a pending or confirmed booking for the selected dates.',
-      );
-    }
-
     final int totalDays =
         normalizedEnd.difference(normalizedStart).inDays + 1;
 
@@ -93,12 +78,12 @@ class BookingService {
         totalDays * gearItem.pricePerDay;
 
     final String renterName =
-    user.displayName?.trim().isNotEmpty == true
-        ? user.displayName!.trim()
-        : user.email ?? 'CampMate Renter';
+        user.displayName?.trim().isNotEmpty == true
+            ? user.displayName!.trim()
+            : user.email ?? 'CampMate Renter';
 
     final DocumentReference<Map<String, dynamic>> document =
-    _bookingCollection.doc();
+        _bookingCollection.doc();
 
     final BookingModel booking = BookingModel(
       id: document.id,
@@ -127,41 +112,6 @@ class BookingService {
     await document.set(data);
 
     return document.id;
-  }
-
-  Future<bool> hasBookingConflict({
-    required String gearId,
-    required DateTime startDate,
-    required DateTime endDate,
-  }) async {
-    final QuerySnapshot<Map<String, dynamic>> snapshot =
-    await _bookingCollection
-        .where('gearId', isEqualTo: gearId)
-        .get();
-
-    for (final QueryDocumentSnapshot<Map<String, dynamic>> document
-    in snapshot.docs) {
-      final BookingModel booking =
-      BookingModel.fromDocument(document);
-
-      final bool blocksDate =
-          booking.status == BookingStatus.pending ||
-              booking.status == BookingStatus.confirmed;
-
-      if (!blocksDate) {
-        continue;
-      }
-
-      final bool overlaps =
-          !endDate.isBefore(booking.startDate) &&
-              !startDate.isAfter(booking.endDate);
-
-      if (overlaps) {
-        return true;
-      }
-    }
-
-    return false;
   }
 
   Stream<List<BookingModel>> getRenterBookings() {
@@ -212,33 +162,63 @@ class BookingService {
     });
   }
 
+  Future<BookingModel?> getBookingById(String bookingId) async {
+    final DocumentSnapshot<Map<String, dynamic>> document =
+        await _bookingCollection.doc(bookingId).get();
+
+    if (!document.exists) {
+      return null;
+    }
+
+    return BookingModel.fromDocument(document);
+  }
+
   Future<void> cancelBooking(String bookingId) async {
     final String uid = _currentUserId;
 
     final DocumentSnapshot<Map<String, dynamic>> document =
-    await _bookingCollection.doc(bookingId).get();
+        await _bookingCollection.doc(bookingId).get();
 
     if (!document.exists) {
       throw StateError('Booking not found.');
     }
 
     final BookingModel booking =
-    BookingModel.fromDocument(document);
+        BookingModel.fromDocument(document);
 
     if (booking.renterId != uid) {
       throw StateError('You can only cancel your own booking.');
     }
 
     if (booking.status != BookingStatus.pending) {
-      throw StateError(
-        'Only pending bookings can be cancelled.',
-      );
+      throw StateError('Only pending bookings can be cancelled.');
     }
 
     await document.reference.update({
       'status': BookingStatus.cancelled,
       'updatedAt': FieldValue.serverTimestamp(),
     });
+  }
+
+  Future<void> confirmBooking(String bookingId) async {
+    await updateBookingStatus(
+      bookingId: bookingId,
+      newStatus: BookingStatus.confirmed,
+    );
+  }
+
+  Future<void> rejectBooking(String bookingId) async {
+    await updateBookingStatus(
+      bookingId: bookingId,
+      newStatus: BookingStatus.rejected,
+    );
+  }
+
+  Future<void> completeBooking(String bookingId) async {
+    await updateBookingStatus(
+      bookingId: bookingId,
+      newStatus: BookingStatus.completed,
+    );
   }
 
   Future<void> updateBookingStatus({
@@ -252,18 +232,24 @@ class BookingService {
     final String uid = _currentUserId;
 
     final DocumentSnapshot<Map<String, dynamic>> document =
-    await _bookingCollection.doc(bookingId).get();
+        await _bookingCollection.doc(bookingId).get();
 
     if (!document.exists) {
       throw StateError('Booking not found.');
     }
 
     final BookingModel booking =
-    BookingModel.fromDocument(document);
+        BookingModel.fromDocument(document);
 
     if (booking.providerId != uid) {
       throw StateError(
         'You can only manage bookings for your own gear.',
+      );
+    }
+
+    if (newStatus == BookingStatus.cancelled) {
+      throw StateError(
+        'Providers cannot cancel renter bookings.',
       );
     }
 
