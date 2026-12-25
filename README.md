@@ -59,17 +59,41 @@ CampMate is a centralised platform that connects gear owners (**providers**) wit
 
 CampMate follows a client–cloud architecture: a Flutter client communicates with Firebase services, which act as the backend.
 
-![High-level architecture](docs/diagrams/architecture.png)
+<p align="center">
+  <img src="assets/images/system_architecture.png"
+       width="800"
+       alt="CampMate System Architecture">
+</p>
+
+<p align="center">
+  <em>Figure 1. Overall system architecture of the CampMate Application.</em>
+</p>
 
 ### Use Cases
 
-![Use case diagram](docs/diagrams/use-case.png)
+<p align="center">
+  <img src="assets/images/usecased.png"
+       width="800"
+       alt="CampMate usecased">
+</p>
+
+<p align="center">
+  <em>Figure 2. Usecase diagram of the CampMate Application.</em>
+</p>
 
 ### Data Model
 
 Data is organised into five Firestore collections: users, gear, bookings, reviews and camping spots.
 
-![Entity relationship diagram](docs/diagrams/er-diagram.png)
+<p align="center">
+  <img src="assets/images/entity.png"
+       width="800"
+       alt="CampMate entity">
+</p>
+
+<p align="center">
+  <em>Figure 3. Entity Relationship Diagram of the CampMate Application.</em>
+</p>
 
 ### Engineering Considerations
 
@@ -81,28 +105,35 @@ Data is organised into five Firestore collections: users, gear, bookings, review
 ## Screenshots
 
 ### Authentication
-<p>
-  <img src="docs/screenshots/login.png" width="240" alt="Login screen">
-  <img src="docs/screenshots/signup.png" width="240" alt="Sign-up screen with role selection">
+<p align="center">
+  <img src="assets/images/home.png" width="250" alt="Home screen">
+</p>
+<p align="center">
+  <em>Figure 4. Authentication Interfaces .</em>
 </p>
 
-### Renter
-<p>
-  <img src="docs/screenshots/marketplace.png" width="240" alt="Gear marketplace">
-  <img src="docs/screenshots/gear-details.png" width="240" alt="Gear details and booking">
-  <img src="docs/screenshots/reviews.png" width="240" alt="Ratings and reviews">
+### Renter Interfaces
+<p align="center">
+  <img src="assets/images/gearlistings.png" width="200" alt="Home screen">
+</p>
+<p align="center">
+  <em>Figure 5.  Gear Details and Booking Interface.</em>
 </p>
 
-### Provider
-<p>
-  <img src="docs/screenshots/provider-dashboard.png" width="240" alt="Provider dashboard">
-  <img src="docs/screenshots/provider-bookings.png" width="240" alt="Provider booking management">
+### Provider Interfaces
+<p align="center">
+  <img src="assets/images/provider.png" width="250" alt="Home screen">
+</p>
+<p align="center">
+  <em>Figure 6. Provider Dashboard and Booking Management screen.</em>
 </p>
 
 ### Exploration
-<p>
-  <img src="docs/screenshots/explore-map.png" width="240" alt="Explore map">
-  <img src="docs/screenshots/camping-spot.png" width="240" alt="Camping spot details">
+<p align="center">
+  <img src="assets/images/map.png" width="200" alt="Home screen">
+</p>
+<p align="center">
+  <em>Figure 7. Explore screen.</em>
 </p>
 
 ## Development Process
